@@ -7,6 +7,7 @@ import path from "node:path"
 import { createPaths } from "../src/server/app-paths.mjs"
 import { ensureDir } from "../src/server/fsutil.mjs"
 import { EngineManager } from "../src/server/engine.mjs"
+import { officialAssetName, platformTarget } from "../src/server/opencode-installer.mjs"
 import { DEFAULT_SETTINGS, mergeSettings } from "../src/server/settings.mjs"
 
 const fakeEngineSource = [
@@ -102,6 +103,7 @@ test("EngineManager reports missing, outdated and failing installs", async (t) =
         tag_name: "v9.9.9",
         assets: [
           { name: "opencode-linux-arm64.tar.gz", browser_download_url: "http://example.test/linux.tar.gz", size: 1 },
+          { name: officialAssetName(platformTarget()), browser_download_url: "http://example.test/host.tar.gz", size: 1 },
           { name: "opencode-termux-v9.9.9-android-aarch64.zip", browser_download_url: "http://example.test/termux.zip", size: 1 },
           { name: "SHA256SUMS", browser_download_url: "http://example.test/SHA256SUMS", size: 1 },
         ],

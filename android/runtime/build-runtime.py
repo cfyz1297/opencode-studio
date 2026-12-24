@@ -242,7 +242,12 @@ def add_node(rootfs, seen, node_source):
         candidate = Path(node_source)
     else:
         candidate = Path("/opt/node/bin/node")
-        if not candidate.is_file() or NODE_VERSION not in subprocess.run([str(candidate), "--version"], capture_output=True, text=True).stdout:
+        node_ok = False
+        try:
+            node_ok = candidate.is_file() and NODE_VERSION in subprocess.run([str(candidate), "--version"], capture_output=True, text=True).stdout
+        except OSError:
+            node_ok = False
+        if not node_ok:
             tar_path = download(NODE_URLS, CACHE / NODE_TAR, NODE_SHA)
             extract = CACHE / "node-extract"
             if extract.exists():
@@ -267,7 +272,10 @@ def add_opencode(rootfs, seen, opencode_source):
     candidates.append(Path("/root/workspace/.research/opencode-api/opencode"))
     source = None
     for path in candidates:
-        if not path.is_file():
+        try:
+            if not path.is_file():
+                continue
+        except OSError:
             continue
         try:
             output = subprocess.run([str(path), "--version"], capture_output=True, text=True, timeout=20).stdout
@@ -292,7 +300,7 @@ def add_opencode(rootfs, seen, opencode_source):
         extract.mkdir(parents=True)
         with tarfile.open(tar_path, "r:gz") as tar:
             tar.extractall(extract, filter="fully_trusted")
-        source = next(extract.rglob("opencode"))
+        source = next(path for path in extract.rglob("opencode") if path.is_file())
     version_output = subprocess.run([str(source), "--version"], capture_output=True, text=True, timeout=20).stdout.strip()
     if OPENCODE_VERSION not in version_output:
         raise RuntimeError("Expected OpenCode " + OPENCODE_VERSION + ", got: " + version_output)
