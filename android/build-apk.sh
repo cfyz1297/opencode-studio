@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the OpenCode Studio Android APK with aapt2/d8/apksigner (no Gradle needed).
-# Requirements (Ubuntu 24.04 arm64): openjdk-21-jdk-headless, aapt, zipalign, apksigner, python3, curl, unzip.
+# Requirements (Ubuntu 24.04 on the target arch): openjdk-21-jdk-headless, aapt, zipalign, apksigner, python3, curl, unzip.
 # The embedded rootfs is produced by android/runtime/build-runtime.py.
 set -euo pipefail
 
@@ -50,6 +50,7 @@ fetch() {
 
 if [ ! -f "$ANDROID_JAR" ]; then
   echo "[apk] downloading Android platform 34"
+  mkdir -p "$TOOLCHAIN"
   curl -fsSL --retry 3 --max-time 180 -o "$TOOLCHAIN/platform-34.zip" "https://dl.google.com/android/repository/platform-34-ext7_r03.zip" || die "download failed: Android platform 34"
   unzip -o -q "$TOOLCHAIN/platform-34.zip" 'android-*/android.jar' -d "$TOOLCHAIN/platform34"
   cp "$TOOLCHAIN"/platform34/android-*/android.jar "$ANDROID_JAR"
