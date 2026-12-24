@@ -127,6 +127,7 @@ KEY_ALIAS="${OPENCODE_STUDIO_KEY_ALIAS:-opencodestudio}"
 KEY_PASS="${OPENCODE_STUDIO_KEY_PASSWORD:-$STORE_PASS}"
 if [ ! -f "$KEYSTORE" ]; then
   echo "[apk] generating a local signing key at $KEYSTORE"
+  mkdir -p "$(dirname "$KEYSTORE")"
   keytool -genkeypair -keystore "$KEYSTORE" -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
     -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=OpenCode Studio, O=OpenCode Studio, C=US" >/dev/null
