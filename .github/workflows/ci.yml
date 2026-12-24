@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web tests, coverage and Playwright e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OPENCODE_TEST_BIN: /tmp/opencode-v2/opencode
+      OPENCODE_V1_TEST_BIN: /tmp/opencode-v1/opencode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Fetch verified OpenCode 2 and V1 test binaries
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/opencode-v2 /tmp/opencode-v1
+          curl -fsSL --retry 3 -o /tmp/opencode-v2/opencode-linux-x64.tar.gz \
+            https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz
+          echo '528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217  /tmp/opencode-v2/opencode-linux-x64.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/opencode-v2/opencode-linux-x64.tar.gz -C /tmp/opencode-v2
+          V2="$(find /tmp/opencode-v2 -type f -name opencode | head -1)"
+          chmod +x "$V2"
+          "$V2" --version
+          [ "$V2" = "/tmp/opencode-v2/opencode" ] || ln -sf "$V2" /tmp/opencode-v2/opencode
+          curl -fsSL --retry 3 -o /tmp/opencode-v1/opencode-linux-x64.tar.gz \
+            https://github.com/anomalyco/opencode/releases/download/v1.18.3/opencode-linux-x64.tar.gz
+          echo '60f27b2679f00a511b6539f97e02448afaf58d9c66e2448285ea0c517ca84583  /tmp/opencode-v1/opencode-linux-x64.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/opencode-v1/opencode-linux-x64.tar.gz -C /tmp/opencode-v1
+          V1="$(find /tmp/opencode-v1 -type f -name opencode | head -1)"
+          chmod +x "$V1"
+          "$V1" --version
+          [ "$V1" = "/tmp/opencode-v1/opencode" ] || ln -sf "$V1" /tmp/opencode-v1/opencode
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build web client
+        run: npm run build
+      - name: Unit, integration and coverage
+        run: npm run test:coverage
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright UI e2e
+        run: npm run test:e2e
+
+  android-arm64:
+    name: Android arm64 rootfs + APK build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep
+      - name: Install npm dependencies and build web client
+        run: |
+          npm ci
+          npm run build
+      - name: Build embedded arm64 runtime
+        run: python3 android/runtime/build-runtime.py --arch arm64 --node "$(command -v node)"
+      - name: Build signed arm64 APK
+        run: bash android/build-apk.sh
+      - name: Validate Android assets and APK
+        env:
+          ANDROID_ABI: arm64-v8a
+        run: node --test tests/android.test.mjs
+      - name: Upload arm64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-studio-android-arm64
+          path: |
+            release/opencode-studio-0.1.0-android-arm64.apk
+            release/opencode-studio-0.1.0-android-arm64.apk.sha256
+          if-no-files-found: error
+
+  android-emulator:
+    name: Android x86_64 emulator smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: npm
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep
+      - name: Install npm dependencies and build web client
+        run: |
+          npm ci
+          npm run build
+      - name: Build embedded x86_64 runtime
+        run: python3 android/runtime/build-runtime.py --arch x86_64 --node "$(command -v node)"
+      - name: Build debuggable x86_64 test APK
+        env:
+          OPENCODE_STUDIO_DEBUGGABLE: '1'
+        run: bash android/build-apk.sh
+      - name: Validate x86_64 Android assets and APK
+        env:
+          ANDROID_ABI: x86_64
+        run: node --test tests/android.test.mjs
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator boot, full app launch, host health and WebView check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-boot-timeout: 600
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 3072
+          script: |
+            EMULATOR_SCREENSHOT=.ci/emulator.png EMULATOR_TIMEOUT_MS=360000 \
+              node scripts/android-emulator-smoke.mjs release/opencode-studio-0.1.0-android-x86_64.apk
+      - name: Upload emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-screenshot
+          path: .ci/emulator.png
+          if-no-files-found: ignore
+
+      - name: Upload x86_64 test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-studio-android-x86_64-debug
+          path: |
+            release/opencode-studio-0.1.0-android-x86_64.apk
+            release/opencode-studio-0.1.0-android-x86_64.apk.sha256
+          if-no-files-found: error
