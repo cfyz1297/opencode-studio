@@ -136,9 +136,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 3072
-          script: |
-            EMULATOR_SCREENSHOT=.ci/emulator.png EMULATOR_TIMEOUT_MS=360000 \
-              node scripts/android-emulator-smoke.mjs release/opencode-studio-0.1.0-android-x86_64.apk
+          script: EMULATOR_SCREENSHOT=.ci/emulator.png EMULATOR_TIMEOUT_MS=360000 node scripts/android-emulator-smoke.mjs release/opencode-studio-0.1.0-android-x86_64.apk
       - name: Upload emulator screenshot
         if: always()
         uses: actions/upload-artifact@v4
