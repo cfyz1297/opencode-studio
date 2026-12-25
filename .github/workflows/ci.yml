@@ -70,7 +70,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep
+            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep gcc libc6-dev
       - name: Install npm dependencies and build web client
         run: |
           npm ci
@@ -106,7 +106,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep
+            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep gcc libc6-dev
       - name: Install npm dependencies and build web client
         run: |
           npm ci

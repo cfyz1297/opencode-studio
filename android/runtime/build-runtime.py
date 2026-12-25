@@ -359,6 +359,19 @@ def add_studio(rootfs):
     (target / "VERSION").write_text("0.1.0\n")
 
 
+def add_renameat_shim(rootfs):
+    if ABI != "x86_64":
+        return
+    cc = shutil.which("cc") or shutil.which("gcc")
+    if not cc:
+        raise RuntimeError("A C compiler is required for the x86_64 renameat shim")
+    dest = rootfs / "opt/opencode-studio/lib/librenameat.so"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([cc, "-shared", "-fPIC", "-O2", "-Wall", "-Werror", "-Wl,-soname,librenameat.so",
+                    "-o", str(dest), str(HERE / "renameat-shim.c")], check=True)
+    log("renameat shim built for x86_64")
+
+
 def prepare_runtime_dirs(rootfs):
     for directory in ["root", "root/workspace", "tmp", "tmp/opencode", "opt/opencode-studio", "usr/local/bin", "usr/local/sbin"]:
         path = rootfs / directory
@@ -374,6 +387,15 @@ def prepare_runtime_dirs(rootfs):
 
 
 def copy_proot():
+    def patch_elf(path, soname=False):
+        data = path.read_bytes()
+        old_runpath = b"/data/data/com.termux/files/usr/lib\x00"
+        if old_runpath in data:
+            data = data.replace(old_runpath, b"$ORIGIN" + b"\x00" * (len(old_runpath) - len(b"$ORIGIN")))
+        if soname:
+            data = data.replace(b"libtalloc.so.2\x00", b"libtalloc.so\x00\x00\x00")
+        path.write_bytes(data)
+
     source = next((path for path in PROOT_SOURCES if (path / "assets/runtime/proot/proot").is_file()), None)
     if source is None:
         raise RuntimeError("PRoot binaries not found for " + ABI + " in android/runtime/prebuilt/" + ABI)
@@ -385,12 +407,15 @@ def copy_proot():
     for name in ["proot", "loader", "libtalloc.so.2", "libandroid-shmem.so"]:
         shutil.copy2(source / "assets/runtime/proot" / name, target / name)
         os.chmod(target / name, 0o755)
+        if name in ("proot", "loader"):
+            patch_elf(target / name)
     JNI.mkdir(parents=True, exist_ok=True)
     for file in (source / "jniLibs" / ABI).glob("*.so"):
         if file.name == "libtermux-exec.so":
             continue
         shutil.copy2(file, JNI / file.name)
         os.chmod(JNI / file.name, 0o755)
+        patch_elf(JNI / file.name, soname=file.name in ("libproot.so", "libtalloc.so"))
     log("PRoot binaries copied from " + str(source))
 
 
@@ -434,6 +459,7 @@ def main():
     opencode_version = add_opencode(ROOTFS, seen, args.opencode)
     add_system_tools(ROOTFS, seen)
     add_studio(ROOTFS)
+    add_renameat_shim(ROOTFS)
     prepare_runtime_dirs(ROOTFS)
     copy_proot()
     ASSETS.mkdir(parents=True, exist_ok=True)
@@ -447,6 +473,7 @@ def main():
         "node": node_version,
         "opencode": opencode_version,
         "studio": "0.1.0",
+        "renameatShim": ABI == "x86_64",
         "rootfs": {
             "asset": "runtime/" + OUT_TAR.name,
             "bytes": OUT_TAR.stat().st_size if OUT_TAR.exists() else 0,

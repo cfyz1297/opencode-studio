@@ -289,7 +289,12 @@ public class StudioService extends Service {
             "LANG=C.UTF-8", "LC_ALL=C.UTF-8", "TERM=xterm-256color", "SHELL=/bin/bash",
             "USER=root", "LOGNAME=root",
             "OPENCODE_DISABLE_AUTOUPDATE=1",
-            "COLORTERM=truecolor",
+            "COLORTERM=truecolor"
+        ));
+        if (new File(rootfs, "opt/opencode-studio/lib/librenameat.so").isFile()) {
+            command.add("LD_PRELOAD=/opt/opencode-studio/lib/librenameat.so");
+        }
+        command.addAll(Arrays.asList(
             "/opt/node/bin/node", "/opt/opencode-studio/bin/opencode-studio.mjs",
             "start", "--replace", "--no-open", "--child", "--port", String.valueOf(port),
             "--home", "/root/.local/share/opencode-studio"

@@ -12,4 +12,6 @@ Each ABI directory mirrors the layout expected by the runtime packer:
 `assets/runtime/proot/{proot,loader,libtalloc.so.2,libandroid-shmem.so}` and
 `jniLibs/<abi>/{libproot.so,libproot-loader.so,libtalloc.so,libandroid-shmem.so}`.
 
+The checked-in binaries are patched for Android JNI fallback: `RUNPATH` is `$ORIGIN` instead of Termux paths, and JNI `libproot.so`/`libtalloc.so` use SONAME `libtalloc.so` (`build-runtime.py` reapplies the same patch when copying).
+
 Sources and licenses: <https://github.com/termux/proot>, <https://github.com/termux/termux-packages>, <https://github.com/termux/libandroid-shmem> (PRoot GPL-2.0, talloc LGPL-3.0-or-later, libandroid-shmem).

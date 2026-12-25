@@ -135,6 +135,7 @@ async function main() {
     port = Number(runtime?.port || 0) || prefs.port || port
     if (prefs.status && prefs.status !== lastStatus) { lastStatus = prefs.status; log("status:", prefs.status, "port:", port || "?") }
     if (prefs.error && prefs.error !== lastError) { lastError = prefs.error; log("app error:", prefs.error) }
+    if (prefs.status === "error") break
     if (port) {
       try {
         if (forwardedPort !== port) { adbTry(["forward", "--remove", "tcp:18080"]); adbTry(["forward", "tcp:18080", "tcp:" + port]); forwardedPort = port }

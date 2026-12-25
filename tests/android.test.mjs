@@ -47,6 +47,8 @@ test("Android project has the expected manifest, sources and build scripts", () 
   assert.match(activity, /onShowFileChooser/)
   assert.match(activity, /public void setTheme\(String background, boolean light\)/)
   const service = fs.readFileSync(path.join(android, "app/src/main/java/io/github/cfyz1297/opencodestudio/StudioService.java"), "utf8")
+  assert.ok(fs.existsSync(path.join(android, "runtime/renameat-shim.c")), "x86_64 renameat shim source")
+  assert.match(service, /LD_PRELOAD=\/opt\/opencode-studio\/lib\/librenameat\.so/)
   assert.match(service, /--link2symlink/)
   assert.match(service, /opencode-studio\.mjs/)
   assert.match(service, /"--replace"/)
@@ -78,6 +80,16 @@ test("Android project has the expected manifest, sources and build scripts", () 
     assert.match(build, new RegExp(jar.replaceAll(".", "\\.")), jar)
   }
   assert.match(build, /apksigner sign/)
+  for (const abi of ["arm64-v8a", "x86_64"]) {
+    const prebuilt = path.join(android, "runtime/prebuilt", abi)
+    const jniProot = fs.readFileSync(path.join(prebuilt, "jniLibs", abi, "libproot.so"))
+    const jniTalloc = fs.readFileSync(path.join(prebuilt, "jniLibs", abi, "libtalloc.so"))
+    const assetProot = fs.readFileSync(path.join(prebuilt, "assets/runtime/proot/proot"))
+    assert.ok(!jniProot.includes(Buffer.from("libtalloc.so.2\0")), abi + " libproot SONAME should be patched")
+    assert.ok(jniProot.includes(Buffer.from("libtalloc.so\0")), abi + " libproot needs libtalloc.so")
+    assert.ok(!jniTalloc.includes(Buffer.from("libtalloc.so.2\0")), abi + " libtalloc SONAME should be patched")
+    assert.ok(!assetProot.includes(Buffer.from("/data/data/com.termux/files/usr/lib\0")), abi + " PRoot RUNPATH should be $ORIGIN")
+  }
 })
 
 test("Android runtime manifest matches the rootfs asset", { skip: runtimeSkip }, () => {
@@ -86,6 +98,7 @@ test("Android runtime manifest matches the rootfs asset", { skip: runtimeSkip },
   assert.match(manifest.ubuntu, /^24\.04/)
   assert.match(manifest.node, /^v24\./)
   assert.match(manifest.opencode, /^v2\.6\.7/)
+  if (expectedAbi === "x86_64") assert.equal(manifest.renameatShim, true)
   assert.equal(manifest.studio, "0.1.0")
   assert.equal(manifest.rootfs.asset, "runtime/" + rootfsName)
   const stat = fs.statSync(rootfsPath)
@@ -109,6 +122,7 @@ want = {
     "opt/opencode-studio/bin/opencode-studio.mjs", "usr/local/bin/opencode", "tmp/opencode",
     "usr/bin/git", "usr/bin/openssl", "usr/bin/rg", "etc/resolv.conf", "bin", "lib",
 }
+want.update(sys.argv[2:])
 found, symlinks, hardlinks, bridge = set(), 0, 0, False
 with tarfile.open(path, "r:xz") as tar:
     for entry in tar:
@@ -135,13 +149,14 @@ with tarfile.open(path, "r:xz") as tar:
         if entry.isfile() and name == "tmp/opencode":
             found.add("tmp-opencode-file")
 print(json.dumps({"found": sorted(found), "symlinks": symlinks, "hardlinks": hardlinks, "bridge": bridge}))
-`, [rootfsPath])
+`, [rootfsPath, ...(expectedAbi === "x86_64" ? ["opt/opencode-studio/lib/librenameat.so"] : [])])
   for (const name of ["opt/node/bin/node", "opt/opencode/opencode", "opt/opencode-studio/dist/index.html", "opt/opencode-studio/bin/opencode-studio.mjs", "usr/local/bin/opencode", "tmp/opencode", "usr/bin/git", "usr/bin/openssl", "usr/bin/rg", "etc/resolv.conf", "bin", "lib", "opencode-wrapper-ok", "node-exec"]) {
     assert.ok(result.found.includes(name), "rootfs missing " + name + " (found: " + result.found.join(", ") + ")")
   }
   assert.ok(result.symlinks > 100, "expected base-image symlinks")
   assert.ok(result.hardlinks >= 1, "expected base-image hardlinks")
   assert.ok(result.bridge, "web bundle lacks OpenCodeStudioAndroid download bridge")
+  if (expectedAbi === "x86_64") assert.ok(result.found.includes("opt/opencode-studio/lib/librenameat.so"), "rootfs missing x86_64 renameat shim")
 })
 
 test("Android APK is signed and contains the emulator-free runtime payload", { skip: !fs.existsSync(apkPath) ? "APK not built (run bash android/build-apk.sh)" : !hasPython ? "python3 is required for archive inspection" : false }, () => {

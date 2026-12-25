@@ -104,6 +104,8 @@ CI (`.github/workflows/ci.yml`) собирает arm64 APK на Ubuntu 24.04 arm
 
 Debug-сборка включает `WebView.setWebContentsDebuggingEnabled(true)` только когда установлен `ApplicationInfo.FLAG_DEBUGGABLE` (через `aapt2 link --debug-mode` в `build-apk.sh`). Продакшн-APK не включает отладочный WebView.
 
+На x86_64 Android seccomp запрещает legacy-вызов `rename(2)` (glibc x86_64 использует его и получает `ENOSYS`). Поэтому `build-runtime.py --arch x86_64` собирает из `android/runtime/renameat-shim.c` библиотеку `/opt/opencode-studio/lib/librenameat.so` с `LD_PRELOAD`-перехватом `rename()` → `renameat(2)`; `StudioService` выставляет `LD_PRELOAD` только если файл есть в rootfs. В arm64-rootfs shim отсутствует. Prebuilt-бинарники PRoot в `android/runtime/prebuilt/<abi>/` имеют RUNPATH `$ORIGIN`; JNI-копии `libproot.so`/`libtalloc.so` дополнительно используют SONAME `libtalloc.so`, чтобы работал fallback-запуск из `nativeLibraryDir`.
+
 - `npm test` включает `tests/android.test.mjs`: проверяет манифест, SHA-256 rootfs, наличие ключевых файлов в tar.xz, Android-мост в веб-сборке, исходники/скрипты и, если APK собран, подпись и содержимое APK.
 - Собранный rootfs проверялся через `chroot`: `node --version`, `opencode --version` (с библиотеками rootfs), `git --version`, запуск Studio-хоста и ответ `/studio/api/health`. Алгоритм распаковки проверен отдельным JVM-тестом на реальном `commons-compress`/XZ.
 - Мобильный интерфейс проверен Playwright-аудитом на 390×844 (тёмная) и 360×780 (светлая): все маршруты, отсутствие горизонтального переполнения, размеры кнопок, уменьшение viewport до половины высоты (эмуляция клавиатуры), плюс полный e2e-сценарий с проверкой нижней навигации, шапки страниц и палитры команд.
