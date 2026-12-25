@@ -120,6 +120,7 @@ async function main() {
   log("installing APK")
   const install = adbOk(["install", "-r", "-t", apk], { timeout: 300000 })
   if (!/Success/i.test(install)) throw new Error("adb install failed: " + install)
+  adbTry(["shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS"])
   log("launching", PKG)
   const started = adbOk(["shell", "am", "start", "-W", "-n", PKG + "/.MainActivity"], { timeout: 60000 })
   log(started.split(/\r?\n/).slice(0, 5).join(" | "))

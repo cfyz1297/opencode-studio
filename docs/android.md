@@ -100,7 +100,7 @@ bash android/build-apk.sh
 
 ### GitHub Actions и эмулятор
 
-CI (`.github/workflows/ci.yml`) собирает arm64 APK на Ubuntu 24.04 arm64 и проверяет его тестом `tests/android.test.mjs`. В отдельной задаче на x86_64 собирается эмуляторный runtime/APK (`ANDROID_ABI=x86_64`, debug-сборка), запускается Android-эмулятор API 30 x86_64, устанавливается APK и выполняется `scripts/android-emulator-smoke.mjs`. Скрипт ждёт появления `runtime.json` в приватных файлах приложения, проверяет `/studio/api/health` и корневой HTML по `adb forward`, затем подключается к WebView через Chrome DevTools Protocol (`webview_devtools_remote_<pid>`) и проверяет, что React-интерфейс отрендерился. Скриншот публикуется артефактом `android-emulator-screenshot`.
+CI (`.github/workflows/ci.yml`) собирает arm64 APK на Ubuntu 24.04 arm64 и проверяет его тестом `tests/android.test.mjs`. В отдельной задаче на x86_64 собирается эмуляторный runtime/APK (`ANDROID_ABI=x86_64`, debug-сборка), запускается Android-эмулятор API 34 x86_64, устанавливается APK и выполняется `scripts/android-emulator-smoke.mjs`. Скрипт ждёт появления `runtime.json` в приватных файлах приложения, проверяет `/studio/api/health` и корневой HTML по `adb forward`, затем подключается к WebView через Chrome DevTools Protocol (`webview_devtools_remote_<pid>`) и проверяет, что React-интерфейс отрендерился. Скриншот публикуется артефактом `android-emulator-screenshot`.
 
 Debug-сборка включает `WebView.setWebContentsDebuggingEnabled(true)` только когда установлен `ApplicationInfo.FLAG_DEBUGGABLE` (через `aapt2 link --debug-mode` в `build-apk.sh`). Продакшн-APK не включает отладочный WebView.
 

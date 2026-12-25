@@ -129,7 +129,7 @@ jobs:
       - name: Emulator boot, full app launch, host health and WebView check
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_5

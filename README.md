@@ -84,7 +84,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs three jobs on every push and pu
 
 - **Web tests** on Node 24: typecheck, Vite build, coverage suite with real OpenCode 2.6.7 and V1.18.3 integration binaries, and Playwright e2e.
 - **Android arm64** on a native arm64 runner: builds the Ubuntu 24.04 arm64 PRoot rootfs, builds and signs the APK, validates it with `tests/android.test.mjs` and uploads the APK artifact.
-- **Android x86_64 emulator**: builds an x86_64 runtime and debuggable APK, boots an API 30 x86_64 emulator and runs `scripts/android-emulator-smoke.mjs`: installs the APK, waits for the embedded PRoot/Node/Studio host, checks `/studio/api/health` and the live WebView DOM through Chrome DevTools, and uploads a screenshot artifact.
+- **Android x86_64 emulator**: builds an x86_64 runtime and debuggable APK, boots an API 34 x86_64 emulator and runs `scripts/android-emulator-smoke.mjs`: installs the APK, waits for the embedded PRoot/Node/Studio host, checks `/studio/api/health` and the live WebView DOM through Chrome DevTools, and uploads a screenshot artifact.
 
 ## License
 
