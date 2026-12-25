@@ -70,7 +70,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep gcc libc6-dev
+            openjdk-21-jdk-headless aapt zipalign apksigner python3 curl unzip git openssl ripgrep
       - name: Install npm dependencies and build web client
         run: |
           npm ci
@@ -111,6 +111,8 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Ensure C compiler for x86_64 rename shim
+        run: command -v cc || (sudo apt-get update && sudo apt-get install -y gcc libc6-dev)
       - name: Build embedded x86_64 runtime
         run: python3 android/runtime/build-runtime.py --arch x86_64 --node "$(command -v node)"
       - name: Build debuggable x86_64 test APK
